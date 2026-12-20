@@ -207,6 +207,7 @@ body:not(.playing) .hud,body:not(.playing) #joy,body:not(.playing) #actions,body
   <button id="btnProne">🛌 DEITAR</button>
   <button id="btnCam">👁️ 1ª PESSOA</button>
   <button id="btnBelt" aria-label="Cinto de segurança">⚠️ CINTO</button>
+  <button id="btnSpawnCar" aria-label="Spawnar carro perto de você">🚗 CARRO</button>
 </div>
 <div id="actions">
   <button id="btnRun"><span class="ic">🏃</span>CORRER</button>
@@ -270,6 +271,7 @@ body:not(.playing) .hud,body:not(.playing) #joy,body:not(.playing) #actions,body
     <button class="btn ghost" data-admin="city">🏙️ Ir p/ cidade</button>
     <button class="btn ghost" data-admin="military">🪖 Ir p/ base militar</button>
     <button class="btn ghost" data-admin="hospital">🏥 Ir p/ hospital</button>
+    <button class="btn ghost" data-admin="car">🚗 Spawnar carro perto de mim</button>
     <button class="btn ghost" data-admin="sound" id="soundBtn">🔊 Som: ligado</button>
   </div>
   <div id="adminStats" style="margin-top:14px;font-size:13.5px;line-height:1.8;color:#d8e4c8"></div>
@@ -306,9 +308,9 @@ body:not(.playing) .hud,body:not(.playing) #joy,body:not(.playing) #actions,body
       <div><b>🧎 Postura</b>AGACHAR e DEITAR: mais furtivo, infectado demora a te ver.</div>
       <div><b>🎯 Atacar</b>Mira na cruz do centro da tela. Tiro faz barulho e atrai a horda!</div>
       <div><b>✋ Pegar / usar</b>Perto de loot, carro, portão, baú ou sobrevivente, o botão muda sozinho.</div>
-      <div><b>🚗 Dirigir + cinto</b>Ache um veículo com gasolina, entre, toque em <b>CINTO</b> e acelere. Sem cinto, batida forte te joga pra fora e machuca muito!</div>
+      <div><b>🚗 Dirigir + cinto</b>Toque em <b>🚗 CARRO</b> para spawnar um carro perto de você (ou ache um veículo), entre, toque em <b>CINTO</b> e acelere. Sem cinto, batida forte te joga pra fora e machuca muito!</div>
     </div>
-    <p class="etapas" style="margin:10px 0 0">No computador: <b>WASD</b> move, <b>mouse</b> (arrastar) olha, <b>clique/espaço</b> ataca, <b>E</b> pega, <b>Shift</b> corre, <b>C</b> agacha, <b>Z</b> deita, <b>V</b> troca a câmera, <b>G</b> cinto de segurança no carro, <b>I</b> mochila, <b>B</b> construir, <b>M</b> mapa.</p>
+    <p class="etapas" style="margin:10px 0 0">No computador: <b>WASD</b> move, <b>mouse</b> (arrastar) olha, <b>clique/espaço</b> ataca, <b>E</b> pega, <b>Shift</b> corre, <b>C</b> agacha, <b>Z</b> deita, <b>V</b> troca a câmera, <b>G</b> cinto de segurança no carro, <b>T</b> spawnar carro perto, <b>I</b> mochila, <b>B</b> construir, <b>M</b> mapa.</p>
   </div>
 
   <div class="menuCard"><h3>🗺️ O MUNDO</h3>
@@ -2001,7 +2003,7 @@ function animateHuman(h,dt,speed,opt){
  h.torso.rotation.x+=(lean-h.torso.rotation.x)*ks;
  h.torso.rotation.y=moving?Math.sin(ph)*-.13:Math.sin(t*.55+ph)*.045;
  h.torso.rotation.z=moving?Math.sin(ph)*.045:(opt.zombie?Math.sin(t*.9+ph)*.06:Math.sin(t*.7+ph)*.014);
- h.headG.rotation.x=stance==="prone"?-.98:stance==="crouch"?-.34:(opt.zombie?.22:lean*-.42);
+ h.headG.rotation.x=stance==="prone"?-.98:stance==="crouch"?-.34:(opt.zombie?.22:lean*-.88);
  h.headG.rotation.y=opt.zombie?Math.sin(t*.7+ph)*.22:Math.sin(t*.45+ph)*.05;
  h.headG.rotation.z=opt.zombie?Math.sin(t*.85+ph)*.19:0;
  // pernas: passada com joelho dobrando na fase de balanço
@@ -2160,7 +2162,7 @@ const sfx={shot(){noiseBurst(.16,.22,2400);beep(140,.08,"square",.05)},melee(){n
  thunder(){noiseBurst(1.1,.28,220)},scream(){beep(920,.5,"sawtooth",.07)},engine(){beep(72,.18,"sawtooth",.045)}};
 
 function newPlayer(){
- return {x:-300,z:345,r:.42,angle:-0.96,pitch:-.08,hp:100,hunger:82,thirst:78,stamina:100,temp:36.6,
+ return {x:-300,z:345,r:.42,angle:-0.96,modelAngle:-0.96,pitch:0,hp:100,hunger:82,thirst:78,stamina:100,temp:36.6,
   bleed:false,infect:false,sick:false,wet:0,weapon:null,stance:"stand",cam:"third",
   equip:{mochila:null,roupa:null,colete:null,capacete:null},acc:{},bagCap:10,
   inv:[{id:"pao",qty:1},{id:"agua",qty:1},{id:"bandagem",qty:2}],kills:0,looted:0,built:0,
@@ -2181,6 +2183,8 @@ async function startGame(respawn){
  if(keepWeapon){G.p.weapon=keepWeapon;G.p.inv.push({id:keepWeapon,qty:1})}
  playerH=makeHuman({skin:cfg.skin,shirt:cfg.shirt,pants:0x3a4048});
  playerH.root.position.set(G.p.x,0,G.p.z);worldGroup.add(playerH.root);
+ camera.position.set(G.p.x-Math.cos(G.p.angle)*5.6,1.95,G.p.z-Math.sin(G.p.angle)*5.6);
+ camera.lookAt(G.p.x+Math.cos(G.p.angle)*4,1.5,G.p.z+Math.sin(G.p.angle)*4);
  if(keepWeapon)setWeapon(playerH,keepWeapon);
  $("#pName").textContent=cfg.name;
  $("#overlay").style.display="none";$("#death").style.display="none";
@@ -2322,6 +2326,40 @@ function toggleSeatbelt(){
   toast("✅ Cinto de segurança colocado! Batida machuca bem menos.","gold")}
  else{beep(330,.14,"square",.05);toast("⚠️ Cinto tirado! Batida forte pode te jogar pra fora.","warn")}
  updateBeltBtn();refreshHUD();
+}
+let spawnedCar=null;
+function spawnCarNearPlayer(){
+ if(!G||G.p.dead)return;
+ const p=G.p;
+ if(p.vehicle){toast("🚗 Você já está num veículo. Saia dele primeiro.","warn");return}
+ // acha um ponto livre perto do jogador (na frente primeiro, depois em volta)
+ let spot=null;
+ for(let d=6;d<=11&&!spot;d+=2.5){
+  for(let i=0;i<12;i++){
+   const a=p.angle+i*(Math.PI/6)*(i%2?-1:1);
+   const x=clamp(p.x+Math.cos(a)*d,-362,362),z=clamp(p.z+Math.sin(a)*d,-362,362);
+   const blocked=colliders.some(c=>Math.abs(c.x-x)<c.hw+2.6&&Math.abs(c.z-z)<c.hd+2.6)
+     ||vehicles.some(v=>v!==spawnedCar&&dist2(v.x,v.z,x,z)<5.5);
+   if(!blocked){spot={x,z};break}
+  }
+ }
+ if(!spot){toast("🚗 Sem espaço livre aqui perto para o carro. Ande um pouco e tente de novo.","warn");return}
+ if(spawnedCar&&vehicles.includes(spawnedCar)){
+  // reaproveita o carro spawnado: traz ele pra perto, abastecido e consertado
+  spawnedCar.x=spot.x;spawnedCar.z=spot.z;spawnedCar.angle=p.angle;
+  spawnedCar.fuel=85;spawnedCar.hp=100;spawnedCar.speed=0;
+  spawnedCar.mesh.position.set(spot.x,0,spot.z);spawnedCar.mesh.rotation.y=-p.angle;
+  spawnedCar.mesh.visible=true;
+  toast("🚗 Seu carro foi trazido pra perto de você, abastecido!","gold");
+ }else{
+  const mesh=vehicleMesh("carro",pick([0x8a3324,0x33526e,0x4a6b8a,0x777d84,0x5a6650]));
+  mesh.userData.dynamic=true;mesh.position.set(spot.x,0,spot.z);mesh.rotation.y=-p.angle;
+  worldGroup.add(mesh);
+  spawnedCar={type:"carro",x:spot.x,z:spot.z,angle:p.angle,fuel:85,hp:100,speed:0,mesh,r:2.3,icon:"🚗"};
+  vehicles.push(spawnedCar);
+  toast("🚗 Carro spawnado perto de você! Chegue perto e toque em ENTRAR.","gold");
+ }
+ burst(spot.x,.8,spot.z,0xb7d977,16,2.6);sfx.engine();updatePrompt();refreshHUD();
 }
 function enterVehicle(v){
  if(v.fuel<=1){toast("⛽ Sem gasolina! Ache um galão e use perto do veículo.","warn");return}
@@ -2713,6 +2751,7 @@ $$("[data-admin]").forEach(b=>b.onclick=()=>{
  if(a==="city"){p.x=-40;p.z=-60;p.vehicle=null;p.seatbelt=false;playerH.root.visible=true;updateBeltBtn()}
  if(a==="military"){p.x=280;p.z=-180;p.vehicle=null;p.seatbelt=false;playerH.root.visible=true;updateBeltBtn()}
  if(a==="hospital"){p.x=97;p.z=-140;p.vehicle=null;p.seatbelt=false;playerH.root.visible=true;updateBeltBtn()}
+ if(a==="car"){closePanels();spawnCarNearPlayer()}
  if(a==="sound"){soundOn=!soundOn;$("#soundBtn").textContent=soundOn?"🔊 Som: ligado":"🔇 Som: desligado"}
  refreshHUD();
 });
@@ -2742,6 +2781,7 @@ $("#btnCrouch").onclick=()=>setStance("crouch");
 $("#btnProne").onclick=()=>setStance("prone");
 $("#btnCam").onclick=toggleCam;
 $("#btnBelt").onclick=toggleSeatbelt;
+$("#btnSpawnCar").onclick=spawnCarNearPlayer;
 $("#btnRun").onclick=()=>{if(!G)return;G.running=!G.running;updateStanceBtns()};
 $("#btnUse").onclick=()=>{if(!G||G.p.dead)return;const it=currentInteract();if(it)it.fn();updatePrompt()};
 const atkBtn=$("#btnAtk");
@@ -2770,7 +2810,7 @@ atkBtn.addEventListener("pointerdown",e=>{e.preventDefault();if(!G)return;G.atkH
   if(e.pointerId!==pid||!G)return;
   const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;
   G.p.angle+=dx*.0052;
-  G.p.pitch=clamp(G.p.pitch-dy*.0042,-.95,.75);
+  G.p.pitch=clamp(G.p.pitch-dy*.0036,-.55,.5);
  }
  function up(e){if(e.pointerId===pid)pid=null}
  const zone=$("#lookZone");
@@ -2784,7 +2824,7 @@ addEventListener("keydown",e=>{
  if(!G)return;const k=e.key.toLowerCase();G.keys[k]=true;
  if(k===" "){e.preventDefault();if(!G.atkHeld){G.atkHeld=true;attack()}}
  if(k==="e"){const it=currentInteract();if(it)it.fn()}
- if(k==="c")setStance("crouch");if(k==="z")setStance("prone");if(k==="v")toggleCam();if(k==="g")toggleSeatbelt();
+ if(k==="c")setStance("crouch");if(k==="z")setStance("prone");if(k==="v")toggleCam();if(k==="g")toggleSeatbelt();if(k==="t")spawnCarNearPlayer();
  if(k==="i")openPanel("invPanel");if(k==="b")openPanel("buildPanel");if(k==="m")openPanel("mapPanel");
  if(k==="escape")closePanels();
 });
@@ -2930,7 +2970,12 @@ function update(dt){
  }
  // personagem do jogador
  playerH.root.position.set(p.x,0,p.z);
- playerH.root.rotation.y=Math.atan2(Math.cos(p.angle),Math.sin(p.angle));
+ if(p.modelAngle===undefined)p.modelAngle=p.angle;
+ const aimingNow=!!(p.weapon&&ITEMS[p.weapon].gun)&&!p.vehicle;
+ if(p.vehicle)p.modelAngle=p.angle;
+ else if(aimingNow)p.modelAngle+=clamp(angDiff(p.angle,p.modelAngle),-dt*14,dt*14);
+ else if(ml>.08&&!p.dead)p.modelAngle+=clamp(angDiff(Math.atan2(mz,mx),p.modelAngle),-dt*11,dt*11);
+ playerH.root.rotation.y=Math.atan2(Math.cos(p.modelAngle),Math.sin(p.modelAngle));
  const aiming=!!(p.weapon&&ITEMS[p.weapon].gun)&&!p.vehicle;
  animateHuman(playerH,dt,p.vehicle?0:p.speedNow,{stance:p.stance,aiming:aiming,swing:p.swing,recoil:p.recoil});
  updateCamera(dt);updateEnvironment(dt,night);
@@ -3075,9 +3120,9 @@ function updateCamera(dt){
   if(playerH)playerH.headG.visible=false;
  }else{
   if(playerH)playerH.headG.visible=true;
-  const dist=p.vehicle?10.5:aiming?3.9:5.3;
-  const shoulder=p.vehicle?0:aiming?1.05:.72;
-  const height=(p.vehicle?4.4:aiming?2.05:2.3)-p.pitch*3.3;
+  const dist=p.vehicle?10.5:aiming?3.9:5.6;
+  const shoulder=p.vehicle?0:aiming?1.0:.62;
+  const height=(p.vehicle?3.6:aiming?1.85:1.95)-p.pitch*2.6;
   let tx=p.x-fx*dist+rx*shoulder,tz=p.z-fz*dist+rz*shoulder,ty=Math.max(.6,height);
   // não atravessa parede: encurta a câmera se houver colisor no caminho
   if(!p.vehicle){
@@ -3091,7 +3136,7 @@ function updateCamera(dt){
   camera.position.x+=(tx-camera.position.x)*k;
   camera.position.y+=(ty-camera.position.y)*k;
   camera.position.z+=(tz-camera.position.z)*k;
-  camera.lookAt(p.x+fx*3.4+rx*shoulder*.55,1.52+p.pitch*2.6,p.z+fz*3.4+rz*shoulder*.55);
+  camera.lookAt(p.x+fx*4+rx*shoulder*.5,1.5+p.pitch*2.2,p.z+fz*4+rz*shoulder*.5);
  }
  // bússola
  const heading=((Math.atan2(fx,-fz)*180/Math.PI)+360)%360;
