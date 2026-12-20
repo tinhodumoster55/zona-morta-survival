@@ -59,6 +59,11 @@ button,input,select{font:inherit}
 #stance{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 22px);display:flex;gap:7px}
 #stance button{min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid rgba(255,255,255,.35);background:rgba(8,12,8,.68);color:#fff;font-size:11.5px;font-weight:800}
 #stance button.on{background:#3d5a26;border-color:#b7d977}
+#btnBelt{display:none}
+#btnBelt.show{display:block}
+#btnBelt.warn{background:rgba(150,40,30,.88);border-color:#ff8a7a;animation:beltPulse 1s ease-in-out infinite}
+#btnBelt.on{background:#2e6b1e;border-color:#9be15d}
+@keyframes beltPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
 .panel{position:fixed;z-index:20;inset:auto 0 0 0;max-height:84dvh;overflow:auto;background:rgba(10,14,9,.97);border-top:2px solid #4a6b32;border-radius:14px 14px 0 0;padding:16px 16px calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 18px);display:none}
 .panel.open{display:block}
 .panel h2{margin:0 0 4px;font-size:19px;letter-spacing:.03em}.panel .sub{color:#b9c9a4;font-size:13px;margin:0 0 12px;line-height:1.5}
@@ -201,6 +206,7 @@ body:not(.playing) .hud,body:not(.playing) #joy,body:not(.playing) #actions,body
   <button id="btnCrouch">🧎 AGACHAR</button>
   <button id="btnProne">🛌 DEITAR</button>
   <button id="btnCam">👁️ 1ª PESSOA</button>
+  <button id="btnBelt" aria-label="Cinto de segurança">⚠️ CINTO</button>
 </div>
 <div id="actions">
   <button id="btnRun"><span class="ic">🏃</span>CORRER</button>
@@ -300,9 +306,9 @@ body:not(.playing) .hud,body:not(.playing) #joy,body:not(.playing) #actions,body
       <div><b>🧎 Postura</b>AGACHAR e DEITAR: mais furtivo, infectado demora a te ver.</div>
       <div><b>🎯 Atacar</b>Mira na cruz do centro da tela. Tiro faz barulho e atrai a horda!</div>
       <div><b>✋ Pegar / usar</b>Perto de loot, carro, portão, baú ou sobrevivente, o botão muda sozinho.</div>
-      <div><b>🚗 Dirigir</b>Ache um veículo com gasolina, entre e acelere pelo mapa.</div>
+      <div><b>🚗 Dirigir + cinto</b>Ache um veículo com gasolina, entre, toque em <b>CINTO</b> e acelere. Sem cinto, batida forte te joga pra fora e machuca muito!</div>
     </div>
-    <p class="etapas" style="margin:10px 0 0">No computador: <b>WASD</b> move, <b>mouse</b> (arrastar) olha, <b>clique/espaço</b> ataca, <b>E</b> pega, <b>Shift</b> corre, <b>C</b> agacha, <b>Z</b> deita, <b>V</b> troca a câmera, <b>I</b> mochila, <b>B</b> construir, <b>M</b> mapa.</p>
+    <p class="etapas" style="margin:10px 0 0">No computador: <b>WASD</b> move, <b>mouse</b> (arrastar) olha, <b>clique/espaço</b> ataca, <b>E</b> pega, <b>Shift</b> corre, <b>C</b> agacha, <b>Z</b> deita, <b>V</b> troca a câmera, <b>G</b> cinto de segurança no carro, <b>I</b> mochila, <b>B</b> construir, <b>M</b> mapa.</p>
   </div>
 
   <div class="menuCard"><h3>🗺️ O MUNDO</h3>
@@ -2158,7 +2164,7 @@ function newPlayer(){
   bleed:false,infect:false,sick:false,wet:0,weapon:null,stance:"stand",cam:"third",
   equip:{mochila:null,roupa:null,colete:null,capacete:null},acc:{},bagCap:10,
   inv:[{id:"pao",qty:1},{id:"agua",qty:1},{id:"bandagem",qty:2}],kills:0,looted:0,built:0,
-  atkCd:0,hurtT:0,swing:0,recoil:0,vehicle:null,dead:false,speedNow:0};
+  atkCd:0,hurtT:0,swing:0,recoil:0,vehicle:null,seatbelt:false,crashCd:0,dead:false,speedNow:0};
 }
 let worldReady=false,worldDiff=null,starting=false;
 async function startGame(respawn){
@@ -2297,15 +2303,38 @@ function drinkSea(){
  if(Math.random()<.35&&!G.p.sick){G.p.sick=true;toast("🤢 Você passou mal! Precisa de antibiótico.","warn")}
  refreshHUD();
 }
+function hasSeatbelt(v){return !!v&&v.type!=="moto"}
+function updateBeltBtn(){
+ const btn=$("#btnBelt");if(!btn)return;
+ const show=!!(G&&hasSeatbelt(G.p.vehicle)&&!G.p.dead);
+ btn.classList.toggle("show",show);
+ btn.classList.toggle("on",show&&G.p.seatbelt);
+ btn.classList.toggle("warn",show&&!G.p.seatbelt);
+ btn.textContent=show&&G.p.seatbelt?"✅ CINTO":"⚠️ CINTO";
+}
+function toggleSeatbelt(){
+ if(!G||G.p.dead)return;
+ const p=G.p;
+ if(!p.vehicle){toast("🚗 Entre num carro primeiro para usar o cinto.","warn");return}
+ if(!hasSeatbelt(p.vehicle)){toast("🏍️ Moto não tem cinto de segurança.","warn");return}
+ p.seatbelt=!p.seatbelt;
+ if(p.seatbelt){beep(880,.09,"sine",.07);setTimeout(()=>beep(1320,.12,"sine",.07),90);
+  toast("✅ Cinto de segurança colocado! Batida machuca bem menos.","gold")}
+ else{beep(330,.14,"square",.05);toast("⚠️ Cinto tirado! Batida forte pode te jogar pra fora.","warn")}
+ updateBeltBtn();refreshHUD();
+}
 function enterVehicle(v){
  if(v.fuel<=1){toast("⛽ Sem gasolina! Ache um galão e use perto do veículo.","warn");return}
- G.p.vehicle=v;v.speed=0;playerH.root.visible=false;sfx.engine();
- toast(v.icon+" Você entrou no "+v.type+". Acelere com o controle!","gold");refreshHUD();
+ G.p.vehicle=v;G.p.seatbelt=false;G.p.crashCd=0;v.speed=0;playerH.root.visible=false;sfx.engine();
+ toast(v.icon+" Você entrou no "+v.type+". Acelere com o controle!","gold");
+ if(hasSeatbelt(v))setTimeout(()=>{if(G&&G.p.vehicle===v&&!G.p.seatbelt)toast("⚠️ Coloque o CINTO! Toque no botão CINTO ou aperte G.","warn")},650);
+ updateBeltBtn();refreshHUD();
 }
 function exitVehicle(){
  const v=G.p.vehicle;
  G.p.x=v.x+Math.cos(v.angle+1.57)*2.6;G.p.z=v.z+Math.sin(v.angle+1.57)*2.6;
- G.p.vehicle=null;playerH.root.visible=true;collide(G.p);refreshHUD();
+ G.p.vehicle=null;G.p.seatbelt=false;playerH.root.visible=true;collide(G.p);
+ updateBeltBtn();refreshHUD();
 }
 function inviteBot(b){
  b.group=true;sfx.pick();
@@ -2403,6 +2432,7 @@ function hurtPlayer(dmg,src){
 }
 function die(src){
  const p=G.p;p.dead=true;p.hp=0;
+ if(p.vehicle){p.vehicle.speed=0;p.vehicle=null;p.seatbelt=false;playerH.root.visible=true;updateBeltBtn()}
  const lost=p.inv.map(e=>ITEMS[e.id].i+" "+ITEMS[e.id].n).join(", ")||"nada";
  $("#deathTxt").innerHTML="Você sobreviveu <b>"+G.day+" dia(s)</b> e eliminou <b>"+p.kills+" infectados</b>.<br><br>"+
   (cfg.deathRule==="all"?"Pela regra da partida, você <b>perdeu tudo que carregava</b>:<br>"+lost:"Pela regra da partida, você <b>perdeu a mochila</b> e manteve só a arma na mão.");
@@ -2427,15 +2457,17 @@ function refreshHUD(){
  else if(p.wet>55)conds.push("💦 Encharcado");
  if(p.hunger<22)conds.push('<span class="bad">🍞 Faminto</span>');
  if(p.thirst<22)conds.push('<span class="bad">💧 Desidratado</span>');
+ if(hasSeatbelt(p.vehicle))conds.push(p.seatbelt?"✅ Cinto colocado":'<span class="bad">⚠️ SEM CINTO</span>');
  $("#cond").innerHTML=conds.join(" · ")||"✅ Estável";
  const hh=Math.floor(G.time/60),mm=Math.floor(G.time%60);
  const wicon={limpo:"☀️",nublado:"☁️",chuva:"🌧️",tempestade:"⛈️",neblina:"🌫️"}[G.weather];
  $("#clock").textContent=wicon+" "+String(hh).padStart(2,"0")+":"+String(mm).padStart(2,"0")+" · Dia "+G.day+" · ☠️ "+p.kills;
  $("#place").textContent=p.z>335?"🏖️ Praia":zoneAt(p.x,p.z).icon+" "+zoneAt(p.x,p.z).name;
- if(p.vehicle){$("#wName").textContent=p.vehicle.icon+" "+p.vehicle.type;$("#wAmmo").textContent="⛽ "+Math.round(p.vehicle.fuel)+"% · lataria "+Math.round(p.vehicle.hp)+"%"}
+ if(p.vehicle){$("#wName").textContent=p.vehicle.icon+" "+p.vehicle.type+" · "+Math.round(p.vehicle.speed*3.6)+" km/h";$("#wAmmo").textContent="⛽ "+Math.round(p.vehicle.fuel)+"% · lataria "+Math.round(p.vehicle.hp)+"%"+(hasSeatbelt(p.vehicle)?(p.seatbelt?" · ✅ cinto":" · ⚠️ SEM CINTO"):"")}
  else if(p.weapon){const w=ITEMS[p.weapon];$("#wName").textContent=w.i+" "+w.n;
   $("#wAmmo").textContent=w.gun?("munição: "+invCount(w.ammo)):(p.stance==="prone"?"rastejando":p.stance==="crouch"?"agachado":"corpo a corpo")}
  else{$("#wName").textContent="👊 Punhos";$("#wAmmo").textContent=p.stance==="prone"?"rastejando":p.stance==="crouch"?"agachado":""}
+ updateBeltBtn();
  $("#adminStats").innerHTML="Infectados vivos: <b>"+zombies.length+"</b> · Sobreviventes: <b>"+(bots.length+1)+"</b><br>"+
   "Loot no chão: <b>"+lootArr.length+"</b> · Construções: <b>"+structures.length+"</b> · Veículos: <b>"+vehicles.length+"</b><br>"+
   "Posição: "+Math.round(p.x)+", "+Math.round(p.z)+" · Câmera: "+(p.cam==="first"?"1ª pessoa":"3ª pessoa")+" · Postura: "+({stand:"em pé",crouch:"agachado",prone:"deitado"}[p.stance]);
@@ -2678,9 +2710,9 @@ $$("[data-admin]").forEach(b=>b.onclick=()=>{
   equipWeapon("rifle");p.equip.colete="colete";p.equip.capacete="capacete";p.equip.mochila="mochilaG";recalcEquip();
   renderInv();toast("🎒 Kit do dono entregue e equipado!","gold")}
  if(a==="heal"){p.hp=100;p.hunger=100;p.thirst=100;p.bleed=p.infect=p.sick=false;p.temp=36.6;toast("❤️ Tudo curado")}
- if(a==="city"){p.x=-40;p.z=-60;p.vehicle=null;playerH.root.visible=true}
- if(a==="military"){p.x=280;p.z=-180;p.vehicle=null;playerH.root.visible=true}
- if(a==="hospital"){p.x=97;p.z=-140;p.vehicle=null;playerH.root.visible=true}
+ if(a==="city"){p.x=-40;p.z=-60;p.vehicle=null;p.seatbelt=false;playerH.root.visible=true;updateBeltBtn()}
+ if(a==="military"){p.x=280;p.z=-180;p.vehicle=null;p.seatbelt=false;playerH.root.visible=true;updateBeltBtn()}
+ if(a==="hospital"){p.x=97;p.z=-140;p.vehicle=null;p.seatbelt=false;playerH.root.visible=true;updateBeltBtn()}
  if(a==="sound"){soundOn=!soundOn;$("#soundBtn").textContent=soundOn?"🔊 Som: ligado":"🔇 Som: desligado"}
  refreshHUD();
 });
@@ -2709,6 +2741,7 @@ function toggleCam(){
 $("#btnCrouch").onclick=()=>setStance("crouch");
 $("#btnProne").onclick=()=>setStance("prone");
 $("#btnCam").onclick=toggleCam;
+$("#btnBelt").onclick=toggleSeatbelt;
 $("#btnRun").onclick=()=>{if(!G)return;G.running=!G.running;updateStanceBtns()};
 $("#btnUse").onclick=()=>{if(!G||G.p.dead)return;const it=currentInteract();if(it)it.fn();updatePrompt()};
 const atkBtn=$("#btnAtk");
@@ -2751,7 +2784,7 @@ addEventListener("keydown",e=>{
  if(!G)return;const k=e.key.toLowerCase();G.keys[k]=true;
  if(k===" "){e.preventDefault();if(!G.atkHeld){G.atkHeld=true;attack()}}
  if(k==="e"){const it=currentInteract();if(it)it.fn()}
- if(k==="c")setStance("crouch");if(k==="z")setStance("prone");if(k==="v")toggleCam();
+ if(k==="c")setStance("crouch");if(k==="z")setStance("prone");if(k==="v")toggleCam();if(k==="g")toggleSeatbelt();
  if(k==="i")openPanel("invPanel");if(k==="b")openPanel("buildPanel");if(k==="m")openPanel("mapPanel");
  if(k==="escape")closePanels();
 });
@@ -2793,9 +2826,40 @@ function update(dt){
   const ox=v.x,oz=v.z;
   v.x+=Math.cos(v.angle)*v.speed*dt;v.z+=Math.sin(v.angle)*v.speed*dt;
   const probe={x:v.x,z:v.z,r:v.r*.72};collide(probe);v.x=probe.x;v.z=probe.z;
-  if(Math.hypot(v.x-ox,v.z-oz)<v.speed*dt*.35&&v.speed>7){v.hp-=7;v.speed*=.3;noiseBurst(.2,.2,400);toast("💥 Bateu! Veículo danificado.","warn");burst(v.x,.8,v.z,0xffb347,10)}
+  p.crashCd=Math.max(0,(p.crashCd||0)-dt);
+  if(Math.hypot(v.x-ox,v.z-oz)<v.speed*dt*.35&&v.speed>5&&p.crashCd<=0){
+   const impact=v.speed;p.crashCd=1.1;
+   v.hp=Math.max(0,v.hp-(4+impact*.55));v.speed*=.3;
+   noiseBurst(.25,.25,380);burst(v.x,.8,v.z,0xffb347,14);
+   if(hasSeatbelt(v)&&p.seatbelt){
+    const dmg=Math.max(1,(impact-5)*.55);
+    toast("💥 Bateu! O cinto te segurou (-"+Math.round(dmg)+" de vida).","warn");
+    hurtPlayer(dmg,"batida");
+   }else if(hasSeatbelt(v)&&impact>9){
+    const dmg=10+(impact-9)*2.6;
+    toast("💥💥 SEM CINTO! Você foi JOGADO pra fora do "+v.type+"! (-"+Math.round(dmg)+" de vida)","warn");
+    const va=v.angle;p.vehicle=null;p.seatbelt=false;
+    p.x=v.x+Math.cos(va)*4.2;p.z=v.z+Math.sin(va)*4.2;p.angle=va;
+    playerH.root.visible=true;collide(p);
+    if(Math.random()<.55&&!p.bleed){p.bleed=true;toast("🩸 Você está SANGRANDO da batida! Use uma bandagem.","warn")}
+    burst(p.x,1,p.z,0xc0392b,16,3);updateBeltBtn();
+    hurtPlayer(dmg,"batida");
+   }else if(hasSeatbelt(v)){
+    const dmg=4+(impact-5)*1.5;
+    toast("💥 Bateu sem cinto! (-"+Math.round(dmg)+" de vida) Coloque o CINTO!","warn");
+    hurtPlayer(dmg,"batida");
+   }else{
+    const dmg=6+(impact-5)*1.8;
+    toast("💥 Caiu da moto na batida! (-"+Math.round(dmg)+" de vida)","warn");
+    const va=v.angle;p.vehicle=null;p.seatbelt=false;
+    p.x=v.x+Math.cos(va)*3.4;p.z=v.z+Math.sin(va)*3.4;p.angle=va;
+    playerH.root.visible=true;collide(p);updateBeltBtn();
+    hurtPlayer(dmg,"batida");
+   }
+   refreshHUD();
+  }
   v.mesh.position.set(v.x,0,v.z);v.mesh.rotation.y=-v.angle;
-  p.x=v.x;p.z=v.z;p.angle=v.angle;p.speedNow=v.speed;
+  if(p.vehicle===v){p.x=v.x;p.z=v.z;p.angle=v.angle;p.speedNow=v.speed}else p.speedNow=0;
   if(v.speed>5)for(const z of[...zombies])if(dist2(v.x,v.z,z.x,z.z)<v.r+z.r){damageZombie(z,140);v.speed*=.84;toast("🚗 Atropelou um "+ZTYPES[z.type].n+"!")}
  }else if(ml>.08){
   const base=p.stance==="prone"?1.15:p.stance==="crouch"?1.95:wantRun?6.3:3.45;
